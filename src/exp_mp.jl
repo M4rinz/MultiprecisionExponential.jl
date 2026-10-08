@@ -163,11 +163,12 @@ function exp_mp(
 
         if approximant === :taylor
             use_taylor = true
-            Xpows = [I(n), X]
+            Xpows = AbstractMatrix{eltype(X)}[X]
             factorials = FactorialsStruct(m)
         else 
             use_taylor = false
-            Xpows = [I(n), X^2]
+            X2 = X^2
+            Xpows = AbstractMatrix{eltype(X2)}[X2]
             factorials = nothing
         end
         XandP = AandPowsStruct(X, Xpows, use_taylor)

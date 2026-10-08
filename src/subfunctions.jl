@@ -33,7 +33,7 @@ function polyvalm_ps!(
     T = promote_type(eltype.(Apows)...)
     outputclass = something(outputclass, big(T))
 
-    n = LinearAlgebra.checksquare(Apows[2])
+    n = LinearAlgebra.checksquare(Apows[1])
 
     m = length(β_vec) - 1      # degree of the polynomial
     ν = ceil(typeof(m), √m)    # the "batch size"
@@ -45,18 +45,18 @@ function polyvalm_ps!(
 
     r = fld(m, ν)              # the "degree" of the P.-S. polynomial
     
-    for i in length(Apows)+1:ν+1
-        if isodd(i)
-            i_half = div(i - 1, 2) + 1
+    for i in length(Apows)+1:ν
+        if iseven(i)
+            i_half = div(i, 2)
             push!(Apows, Apows[i_half]^2)
         else
-            push!(Apows, Apows[2] * Apows[i-1])
+            push!(Apows, Apows[1] * Apows[i-1])
         end
     end
 
     mpowers = copy.(Apows)   
-    for i in 1:ν+1
-        mpowers[i] ./= 2^(2*big(s)*(i-1))
+    for i in 1:ν
+        mpowers[i] ./= 2^(big(s)*i)
     end
     # convert creates an alias, if Apows already contains matrices of `outputclass`.
     # Thus, the original accuracy of A would be preserved
@@ -64,12 +64,13 @@ function polyvalm_ps!(
 
     # Evaluate the last B-term, the one of degree m - ν*r = m mod ν
     B = setprecision(floor(Int64, p_factor * precision(BigFloat))) do 
-        B = outputclass(β_vec[m+1]) * mpowers[m - ν*r + 1]
+        start_pw = m -ν*r == 0 ? I(n) : mpowers[m - ν*r]
+        B = outputclass(β_vec[m+1]) * start_pw
         for j in m-1:-1:ν*r
             if j == ν*r
                 B += outputclass(β_vec[ν*r + 1]) * I(n)
             else
-                B += outputclass(β_vec[j+1]) * mpowers[m - ν*r - (m-j) + 1]
+                B += outputclass(β_vec[j+1]) * mpowers[m - ν*r - (m-j)]
             end
         end
         B;
@@ -83,11 +84,11 @@ function polyvalm_ps!(
         B = setprecision(floor(Int64, p_factor * precision(BigFloat))) do 
             B = outputclass(β_vec[ν*kk + 1]) * I(n)  
             for j in 1:ν-1
-                B += outputclass(β_vec[ν*kk + j + 1]) * mpowers[j+1]
+                B += outputclass(β_vec[ν*kk + j + 1]) * mpowers[j]
             end
             B;
         end
-        Y = Y * mpowers[ν+1] + convert(AbstractMatrix{outputclass}, B)
+        Y = Y * mpowers[ν] + convert(AbstractMatrix{outputclass}, B)
     end
 
     return Y
@@ -102,26 +103,26 @@ function polyvalm_tay_exp(
     n = LinearAlgebra.checksquare(Apows[1])
 
     ν = ceil(typeof(m), √m)    # the "batch size"
-    ν == 0 && throw(DomainError(lazy"Polynomial degree m is $(m). A value greater than 1 is expected"))
+    ν == 0 && throw(DomainError(lazy"Polynomial degree m is $(m). A value greater than 0 is expected"))
     r = floor(typeof(m), m/ν)  # the "degree" of the P.-S. polynomial
 
     scaling = 2^s
 
-    Y = Apows[ν+1] / (scaling * m)
+    Y = Apows[ν] / (scaling * m)
     for j in ν-1:-1:1
-        Y = (Y + Apows[j+1]) / (scaling * (m - ν + j))
+        Y = (Y + Apows[j]) / (scaling * (m - ν + j))
     end
 
-    Y = Apows[ν+1] * Y;
+    Y = Apows[ν] * Y;
     for k in r-2:-1:1
         for j in ν:-1:1
-            Y = (Y + Apows[j+1]) / (scaling * (k * ν + j))
+            Y = (Y + Apows[j]) / (scaling * (k * ν + j))
         end
-        Y = Apows[ν+1] * Y
+        Y = Apows[ν] * Y
     end
 
     for j in ν:-1:1
-        Y = (Y + Apows[j+1]) / (scaling * j)
+        Y = (Y + Apows[j]) / (scaling * j)
     end
     
     Y = Y + I(n)
@@ -149,10 +150,10 @@ function _pade_even_odd_parts(
         c_num
     end
 
-    Uₑ = polyvalm_ps!(S.powers, s, c_num[1:2:end])
+    Uₑ = polyvalm_ps!(S.powers, 2s, c_num[1:2:end])
 
     if m ≥ 1
-        Uₒ = polyvalm_ps!(S.powers, s, c_num[2:2:end])
+        Uₒ = polyvalm_ps!(S.powers, 2s, c_num[2:2:end])
         Uₒ *= (S.A / 2^s)
     else
         Uₒ = zero(S.A)
@@ -184,7 +185,7 @@ function eval_pade!(
 )
     # `scalar_error_tayl!` has already added the necessary powers
     ν = ceil(typeof(m), √m)
-    length(S.powers) < ν+1 && throw(ArgumentError(lazy"S.powers has length $(length(S.powers)), it should be of length $(ν+1)"))
+    length(S.powers) < ν && throw(ArgumentError(lazy"S.powers has length $(length(S.powers)), it should be of length $(ν)"))
 
     return polyvalm_tay_exp(S.powers, m, s)
 end
@@ -371,8 +372,10 @@ function scalar_error_tayl!(
     ψ,
     compute_ψ::Bool = true
 )
+    n = LinearAlgebra.checksquare(S.A)
+
     ν = ceil(typeof(m), √m)     # the "batch size" of P.-S.
-    for i in length(S.powers)+1:ν+1
+    for i in length(S.powers)+1:ν
         push!(S.powers, S.powers[i-1] * S.A)    # Add powers
     end
 
@@ -390,11 +393,12 @@ function scalar_error_tayl!(
 
     # Stop recomputing ψ once successive approximations agree to √eps(Float64)
     if compute_ψ
-        lm1 = length(S.powers) - 1
-        numerators = [2.0^(-s*k) for k in 0:lm1]
-        factorials_double = factorials(0:lm1, return_type=Float64)
+        l = length(S.powers)
+        numerators = [2.0^(-s*k) for k in 1:l]
+        factorials_double = factorials(1:l, return_type=Float64)
         coeffs = numerators ./ factorials_double
-        approx = sum(coeffs .* S.powers)    
+        approx = sum(coeffs .* S.powers)   
+        approx += I(n) 
         ψ_new = opnorm(approx, 1)   
                                     
         if ψ_new ≈ ψ
@@ -439,9 +443,9 @@ function scalar_error_pade!(
         end
 
         out_T = T <: Real ? Float64 : ComplexF64
-        Uₑ = polyvalm_ps!(S.powers, s, c_num[1:2:end], outputclass=out_T)
+        Uₑ = polyvalm_ps!(S.powers, 2s, c_num[1:2:end], outputclass=out_T)
         if m ≥ 1 
-            Uₒ = polyvalm_ps!(S.powers, s, c_num[2:2:end], outputclass=out_T)
+            Uₒ = polyvalm_ps!(S.powers, 2s, c_num[2:2:end], outputclass=out_T)
             Uₒ = (convert(Matrix{out_T}, S.A) / 2^s) * Uₒ
         else 
             Uₒ = zero(S.A)
@@ -612,27 +616,27 @@ function evalPowVecDiag(
 
     Ad_action = function (X::AbstractVecOrMat)
         p = d
-        l = min(length(S.powers), p+1)
+        l = min(length(S.powers), p)
         while p > 0 
-            for _ in 1:fld(p, l-1)
+            for _ in 1:fld(p, l)
                 A_l_double = convert(Matrix{T_low}, S.powers[l])
                 X = A_l_double * X
             end
-            p = mod(p, l-1)         
-            l = min(l-1, p+1)
+            p = mod(p, l)         
+            l = min(l-1, p)
         end 
         return X
     end
     Adp_action = function (X::AbstractVecOrMat)
         p = d
-        l = min(length(S.powers), p+1)
+        l = min(length(S.powers), p)
         while p > 0 
-            for _ in 1:fld(p, l-1)
+            for _ in 1:fld(p, l)
                 A_l_double = convert(Matrix{T_low}, S.powers[l])
                 X = A_l_double' * X
             end
-            p = mod(p, l-1)         
-            l = min(l-1, p+1)
+            p = mod(p, l)         
+            l = min(l-1, p)
         end 
         return X
     end
@@ -657,21 +661,20 @@ function evalPowVecDiag(
     
     n = LinearAlgebra.checksquare(S.A)
 
-
     Ad_action = function (X::AbstractVecOrMat)
         p = d
         l = length(S.powers)
-        while p > 1 && l > 1
-            for _ in 1:fld(p, 2*(l-1))
+        while p > 1 && l ≥ 1
+            for _ in 1:fld(p, 2l)
                 A_l_double = convert(Matrix{T_low}, S.powers[l])
                 X = A_l_double * X
             end 
-            p = mod(p, 2*(l-1))         # d -= ⌊d/2(l-1)⌋ * 2(l-1)
+            p = mod(p, 2*l)         # d -= ⌊d / 2l⌋ * 2l
             l = min(l-1, fld(p,2)+1)
         end
         if p == 1 
             # extra multiplication by A, in case `d` was odd
-            A_double = A_l_double = convert(Matrix{T_low}, S.A)
+            A_double = convert(Matrix{T_low}, S.A)
             X = A_double * X
         end    
         return X
@@ -680,11 +683,11 @@ function evalPowVecDiag(
         p = d
         l = length(S.powers)
         while p > 1 && l > 1
-            for _ in 1:fld(p, 2*(l-1))
+            for _ in 1:fld(p, 2l)
                 A_l_double = convert(Matrix{T_low}, S.powers[l])
                 X = A_l_double' * X
             end 
-            p = mod(p, 2*(l-1))         # d -= ⌊d/2(l-1)⌋ * 2(l-1)
+            p = mod(p, 2l)         # d -= ⌊d / 2l⌋ * 2l
             l = min(l-1, fld(p,2)+1)
         end
         if p == 1 
@@ -738,7 +741,7 @@ the `opnorm1est` function from `MatrixEquations.jl`.
 > [doi: 10.1137/18M1228876](https://doi.org/10.1137/18M1228876)
 """
 function normest1(d::Integer, S::AandPowsStruct)
-    length(S.powers) > 1 || throw(ArgumentError(lazy"Supply at least the 0th and 1st power of the matrix"))
+    length(S.powers) ≥ 1 || throw(ArgumentError(lazy"Supply at least the 1st power of the matrix"))
     n = LinearAlgebra.checksquare(S.A)
 
     if S.A == abs.(S.A)
