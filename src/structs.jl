@@ -5,20 +5,20 @@ A struct to hold the data used by the `exp_mp` internal functions.
 In particular, it contains the powers of the matrix
 
 # Fields 
-- `A::AbstractMatrix`: The base matrix
-- `powers::AbstractVector{<:AbstractMatrix}`: The powers of `A` or `A^2` (depending on `use_taylor`)
+- `A::Matrix`: The base matrix
+- `powers::Vector{Matrix}`: The powers of `A` or `A^2` (depending on `use_taylor`)
 - `use_taylor::Bool`: Whether the struct is used by Taylor-related functions or not 
 
-# Notes 
-Besides the type specifications of the struct's record, there is no check. 
+!!! note "Remarks"
+The only invariant that is (implicitly) checked is that `powers` holds matrices
+with elements of type `eltype(T)`.
 In particular, it's not checked that `A` is square, that `powers` and `use_taylor`
 are consistent, that the matrices in `powers` are the right ones. 
-**This saves a lot of overhead, but the responsibility for a correct use is on the 
-implementation**
+**This saves a lot of overhead, but the responsibility for a correct use is on the implementation**
 """
-struct AandPowsStruct
-    A::AbstractMatrix
-    powers::AbstractVector{<:AbstractMatrix}
+struct AandPowsStruct{T<:Number}
+    A::Matrix{T}
+    powers::Vector{Matrix{T}}
     use_taylor::Bool
 end
 

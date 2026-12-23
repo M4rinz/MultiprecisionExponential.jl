@@ -94,6 +94,61 @@ end
     end
 end
 
+@testset "evaluating on a UpperTriangular matrix returns a Matrix" begin 
+    n = 5
+    # Real upper triangular matrix
+    A = UpperTriangular(rand(n,n))
+
+    for appx in VALID_APPRX, alg in VALID_ALGS
+        Y = exp_mp(A, algorithm=alg, approximant=appx)
+        @test_throws AssertionError @assert Y isa UpperTriangular
+    end
+
+    A = UpperTriangular(rand(ComplexF64, n,n))
+
+    for appx in VALID_APPRX, alg in VALID_ALGS
+        Y = exp_mp(A, algorithm=alg, approximant=appx)
+        @test_throws AssertionError @assert Y isa UpperTriangular
+    end
+
+end
+
+@testset "evaluating on a Diagonal returns a Diagonal" begin 
+    n = 3
+
+    for T in [Float64, ComplexF64, BigFloat, Complex{BigFloat}]
+        A = Diagonal(rand(T, (n,n)))
+
+        Y = exp_mp(A)
+        @test Y isa Diagonal{big(T)}
+    end
+
+    A = Diagonal([1,2,3])
+    Y = exp_mp(A)
+    @test Y isa Diagonal{BigFloat}
+
+    A = Diagonal([big(1),2,3])
+    Y = exp_mp(A)
+    @test Y isa Diagonal{BigFloat}
+end
+
+@testset "evaluating on a UniformScaling returns a UniformScaling" begin 
+    for T in [Float64, ComplexF64, BigFloat, Complex{BigFloat}]
+        A = UniformScaling(rand(T))
+
+        Y = exp_mp(A)
+        @test Y isa UniformScaling{big(T)}
+    end
+
+    A = UniformScaling(0)
+    Y = exp_mp(A)
+    @test Y isa UniformScaling{BigFloat}
+
+    A = UniformScaling(big(0))
+    Y = exp_mp(A)
+    @test Y isa UniformScaling{BigFloat}
+end
+
 @testset "Shifting" begin 
     n = 4
     A1 = 10 .* (2rand(n,n) .- 1)

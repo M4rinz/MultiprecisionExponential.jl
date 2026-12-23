@@ -3,7 +3,7 @@ const p_factor = 1.2    # internal increase in precision for the BigFloats
 
 ############ Evaluation of matrix polynomials ############
 """
-    polyvalm_mp!(Apows, s, β; outputclass=nothing)
+    polyvalm_ps!(Apows, s, β; outputclass=nothing)
 
 Evaluates the matrix polynomial ``\\sum_{k=0}^m\\beta_k(2^{-s}A)^k``
 using the Paterson-Stockmeyer scheme [ps]. 
@@ -11,10 +11,9 @@ The "degree" of the transformed polynomial is ``r=\\lfloor m/ν\\rfloor``
 where ``ν=\\lceil\\sqrt{m}\\rceil``.
 
 # Arguments
-- `Apows::AandPowsStruct`: A struct containing the powers of the matrix ``A``, 
-    *starting from the identity*
+- `Apows::Vector{Matrix}`: A vector containing the powers of the matrix ``A``, 
 - `s::Real`: The scaling factor ``s``
-- `β::AbstractVector`: The vector with the polynomial coefficients: 
+- `β::Vector`: The vector with the polynomial coefficients: 
     ``\\beta=(\\beta_0,\\ldots,\\beta_{m})``
 - `outputclass::Type` (Optional. Defaults to `nothing`): The return type. 
     If set to `nothing`, the output will have elements of the same type as `A`. 
@@ -25,9 +24,9 @@ where ``ν=\\lceil\\sqrt{m}\\rceil``.
 > [doi: 10.1137/0202007](https://doi.org/10.1137/0202007)
 """
 function polyvalm_ps!(
-        Apows::AbstractVector{<:AbstractMatrix},
+        Apows::Vector{<:Matrix},
         s::Real,
-        β_vec::AbstractVector;
+        β_vec::Vector;
         outputclass::Union{Type,Nothing}=nothing     
 ) 
     T = promote_type(eltype.(Apows)...)
@@ -97,7 +96,7 @@ end
 
 # Paterson-Stockmeyer on Taylor polynomials.
 function polyvalm_tay_exp(
-    Apows::AbstractVector{<:AbstractMatrix}, 
+    Apows::Vector{<:Matrix}, 
     m::Integer, s::Real
 )
     n = LinearAlgebra.checksquare(Apows[1])
@@ -254,8 +253,8 @@ quantities computed using exact formulas, computed on the original elements
     This function overwrites `Y`.
 """
 function recompute_diagonals!(
-    T::AbstractMatrix, 
-    Y::AbstractMatrix
+    T::Matrix, 
+    Y::Matrix
 ) 
     n = LinearAlgebra.checksquare(T)
     i = 1
@@ -335,7 +334,7 @@ block `T`, using formula (10.42) from [^Higham].
 > [^Higham] Higham, N. J. Functions of Matrices, SIAM, 2008
 > [doi:10.1137/1.9780898717778](https://doi.org/10.1137/1.9780898717778)
 """
-function expm2by2_tri(M::AbstractMatrix{T}) where {T}
+function expm2by2_tri(M::Matrix{T}) where {T}
     Y = zero(M)
     M₁, M₂ = diag(M)
 
@@ -802,14 +801,14 @@ end
 function isschur end
 
 function isschur(
-    A::AbstractMatrix{T},
+    A::Matrix{T},
     _atol::Real = eps(real(zero(T)))
 ) where {T<:Complex}
     istriu(A)
 end
 
 function isschur(
-    A::AbstractMatrix{T}, 
+    A::Matrix{T}, 
     atol::Real = eps(real(float(T)))
 ) where {T<:Real}
     n = LinearAlgebra.checksquare(A)
