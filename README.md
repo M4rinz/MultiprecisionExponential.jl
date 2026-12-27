@@ -9,7 +9,7 @@
 `MultiprecisionExponential.jl` implements the algorithm by Fasi and Higham to compute the exponential of a matrix at arbitrary precision.
 
 # Compatibility
-Julia v1.12 or higher (maybe lower as well).
+Julia v1.11 or higher.
 
 # Example
 ```julia
@@ -21,7 +21,11 @@ Y = exp_mp(A, working_precision=256)
 ```
 
 # How to install
-Run Julia, then... Wait for me to register the package...
+Run Julia, then
+```julia
+using Pkg
+Pkg.add("MultiprecisionExponential")
+```
 
 # References
 
