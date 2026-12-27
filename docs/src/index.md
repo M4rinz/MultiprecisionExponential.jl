@@ -8,7 +8,11 @@ Documentation for [MultiprecisionExponential](https://github.com/M4rinz/Multipre
 
 
 ## Installation
-To install `MultiprecisionExponential.jl`... well... Wait...
+To install `MultiprecisionExponential.jl`, launch Julia then
+```julia
+using Pkg
+Pkg.add("MultiprecisionExponential")
+```
 
 ## Example
 ```julia
@@ -21,4 +25,10 @@ Y256 = exp_mp(A, working_precision=256)
 ```
 
 ## References
-Original article, and original MATLAB implementation
+**Article:**
+> M. Fasi and N. J. Higham, An Arbitrary Precision Scaling and Squaring Algorithm for the Matrix Exponential
+> SIAM J. Matrix Anal. Appl., Vol. 40.4 (2019), pp.1233-1256.
+> [doi: 10.1137/18M1228876](https://doi.org/10.1137/18M1228876)
+
+**Original MATLAB implementation** at [this link](https://github.com/mfasi/mpexpm).
+
